@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  image         String?
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  prospects     Prospect[]
+  campaigns     Campaign[]
+  apiKeys       ApiKey[]
+  
+  @@map("users")
+}
+
+model Prospect {
+  id          String   @id @default(cuid())
+  firstName   String
+  lastName    String
+  email       String   @unique
+  phone       String?
+  company     String?
+  jobTitle    String?
+  source      String   @default("malt") // malt, manual, csv, etc.
+  status      String   @default("new") // new, contacted, interested, converted, lost
+  notes       String?
+  tags        String[]
+  
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  campaigns   CampaignProspect[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@map("prospects")
+}
+
+model Campaign {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  type        String   @default("email") // email, sms, linkedin, etc.
+  status      String   @default("draft") // draft, active, paused, completed
+  content     String?  // JSON content for the campaign
+  
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  prospects   CampaignProspect[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@map("campaigns")
+}
+
+model CampaignProspect {
+  id          String   @id @default(cuid())
+  campaignId  String
+  prospectId  String
+  status      String   @default("pending") // pending, sent, opened, clicked, replied
+  sentAt      DateTime?
+  openedAt    DateTime?
+  clickedAt   DateTime?
+  repliedAt   DateTime?
+  
+  campaign    Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  prospect    Prospect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@unique([campaignId, prospectId])
+  @@map("campaign_prospects")
+}
+
+model ApiKey {
+  id          String   @id @default(cuid())
+  name        String
+  key         String   @unique
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime?
+  lastUsedAt  DateTime?
+  createdAt   DateTime @default(now())
+  
+  @@map("api_keys")
+}
+
+model Webhook {
+  id          String   @id @default(cuid())
+  url         String
+  events      String[] // prospect.created, campaign.sent, etc.
+  secret      String
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  
+  @@map("webhooks")
+}
